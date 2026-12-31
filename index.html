@@ -2,71 +2,196 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng ký tiệc tất niên - Công ty TNHH Lê Phạm</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 500px; margin: 20px auto; line-height: 1.6; }
+    body { font-family: Arial, sans-serif; max-width: 520px; margin: 25px auto; padding: 0 15px; line-height: 1.6; color: #333; }
+    .header-box { text-align: center; background: #fff3cd; border: 1px solid #ffeeba; padding: 15px; border-radius: 8px; margin-bottom: 22px; }
+    .header-box h2 { margin: 0 0 6px 0; color: #b71c1c; font-size: 20px; text-transform: uppercase; }
+    .header-box p { margin: 0; font-weight: bold; color: #555; font-size: 15px; }
     .form-group { margin-bottom: 18px; }
-    label { font-weight: bold; display: block; margin-bottom: 5px; }
-    input[type="text"], input[type="number"] { width: 100%; padding: 8px; box-sizing: border-box; margin-bottom: 8px; }
-    .child-card { border: 1px solid #ccc; padding: 12px; border-radius: 6px; margin-bottom: 10px; background: #f9f9f9; position: relative; }
-    .btn-add { background: #007bff; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
-    .btn-remove { background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; float: right; }
+    label { font-weight: bold; display: block; margin-bottom: 6px; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 9px; box-sizing: border-box; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; }
+    .child-card { border: 1px solid #ccc; padding: 12px; border-radius: 6px; margin-bottom: 10px; background: #f9f9f9; }
+    .child-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .btn-add { background: #007bff; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-remove { background: #dc3545; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
+    .btn-submit { background: #28a745; color: white; border: none; padding: 12px 20px; font-weight: bold; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
+    .btn-submit:disabled { background: #999; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
+
+<div class="header-box">
+  <h2>Danh sách đăng ký tiệc tất niên<br>Công ty TNHH Lê Phạm</h2>
+  <p>Thời gian: Ngày 16/01/2027</p>
+</div>
 
 <form id="familyForm">
   <!-- Câu 1 -->
   <div class="form-group">
     <label>1. Họ và tên:</label>
-    <input type="text" name="fullName" placeholder="Nhập họ và tên của bạn" required>
+    <input type="text" id="fullName" placeholder="Nhập họ và tên của bạn" required>
   </div>
 
   <!-- Câu 2 -->
   <div class="form-group">
-    <label>2. Vợ/ chồng/ người thương:</label>
-    <input type="radio" name="partner" value="Có" required> Có &nbsp;&nbsp;
-    <input type="radio" name="partner" value="Không"> Không
+    <label>2. Bạn có tham gia không?</label>
+    <input type="radio" name="attend" value="Có" required> Có &nbsp;&nbsp;&nbsp;
+    <input type="radio" name="attend" value="Không"> Không
   </div>
 
-  <!-- Câu 3 -->
-  <div class="form-group">
-    <label>3. Thông tin con cái:</label>
-    <div id="childrenList"></div>
-    <button type="button" class="btn-add" onclick="addChild()">+ Thêm con</button>
+  <!-- Khu vực ẩn/hiện dựa trên Câu 2 -->
+  <div id="extraFields">
+    <!-- Câu 3 -->
+    <div class="form-group">
+      <label>3. Vợ/ chồng/ người thương:</label>
+      <input type="radio" name="partner" value="Có" required> Có &nbsp;&nbsp;&nbsp;
+      <input type="radio" name="partner" value="Không"> Không
+    </div>
+
+    <!-- Câu 4 -->
+    <div class="form-group">
+      <label>4. Thông tin con cái (nếu có):</label>
+      <div id="childrenList"></div>
+      <button type="button" id="addChildBtn" class="btn-add">+ Thêm con</button>
+    </div>
   </div>
 
-  <button type="submit" style="padding: 10px 20px; font-weight: bold;">Hoàn tất</button>
+  <button type="submit" id="submitBtn" class="btn-submit">Gửi đăng ký</button>
 </form>
 
 <script>
-  let childCount = 0;
+  // DÁN LINK WEB APP TỪ GOOGLE APPS SCRIPT VÀO GIỮA HAI DẤU NGOẶC KÉP BÊN DƯỚI:
+  const SCRIPT_URL = "DAN_LINK_WEB_APP_CUA_BAN_VAO_DAY";
 
-  function addChild() {
-    childCount++;
-    const container = document.getElementById('childrenList');
+  let uniqueId = 0;
+  const childrenList = document.getElementById('childrenList');
+  const addChildBtn = document.getElementById('addChildBtn');
+  const extraFields = document.getElementById('extraFields');
+  const attendRadios = document.querySelectorAll('input[name="attend"]');
+
+  // Xử lý ẩn/hiện câu 3 và 4 khi chọn Có hoặc Không ở câu 2
+  attendRadios.forEach(radio => {
+    radio.addEventListener('change', function() {
+      const partnerInputs = document.querySelectorAll('input[name="partner"]');
+      if (this.value === 'Không') {
+        extraFields.classList.add('hidden');
+        partnerInputs.forEach(input => {
+          input.required = false;
+          input.checked = false;
+        });
+        childrenList.innerHTML = "";
+      } else {
+        extraFields.classList.remove('hidden');
+        partnerInputs[0].required = true;
+      }
+    });
+  });
+
+  // Xử lý nút Thêm con
+  addChildBtn.addEventListener('click', function() {
+    uniqueId++;
     const div = document.createElement('div');
     div.className = 'child-card';
-    div.id = `child-${childCount}`;
     
     div.innerHTML = `
-      <strong>Con thứ ${childCount}</strong>
-      <button type="button" class="btn-remove" onclick="removeChild('child-${childCount}')">Xóa</button>
-      <div style="margin-top: 8px;">
-        <input type="text" name="childName[]" placeholder="Tên của con" required>
-        <input type="number" name="childAge[]" placeholder="Tuổi" min="0" required>
+      <div class="child-header">
+        <strong class="child-title">Con thứ 1</strong>
+        <button type="button" class="btn-remove">Xóa</button>
+      </div>
+      <div>
+        <input type="text" class="child-name" placeholder="Tên của con" required>
+        <input type="number" class="child-age" placeholder="Tuổi" min="0" required>
         <div>
           Giới tính: 
-          <input type="radio" name="childGender_${childCount}" value="Nam" required> Nam
-          <input type="radio" name="childGender_${childCount}" value="Nữ"> Nữ
+          <input type="radio" name="childGender_${uniqueId}" value="Nam" required> Nam &nbsp;&nbsp;
+          <input type="radio" name="childGender_${uniqueId}" value="Nữ"> Nữ
         </div>
       </div>
     `;
-    container.appendChild(div);
+    childrenList.appendChild(div);
+    updateChildNumbers();
+  });
+
+  // Xử lý nút Xóa
+  childrenList.addEventListener('click', function(e) {
+    if (e.target && e.target.classList.contains('btn-remove')) {
+      const card = e.target.closest('.child-card');
+      if (card) {
+        card.remove();
+        updateChildNumbers();
+      }
+    }
+  });
+
+  function updateChildNumbers() {
+    const titles = childrenList.querySelectorAll('.child-title');
+    titles.forEach((title, index) => {
+      title.innerText = 'Con thứ ' + (index + 1);
+    });
   }
 
-  function removeChild(id) {
-    document.getElementById(id).remove();
-  }
+  // Xử lý Gửi form
+  document.getElementById('familyForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    if (SCRIPT_URL === "DAN_LINK_WEB_APP_CUA_BAN_VAO_DAY" || SCRIPT_URL === "") {
+      alert("Bạn chưa dán link Google Apps Script vào code nên chưa thể lưu danh sách!");
+      return;
+    }
+
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.innerText = "Đang gửi dữ liệu...";
+
+    const fullName = document.getElementById('fullName').value;
+    const attend = document.querySelector('input[name="attend"]:checked').value;
+    
+    let partner = "Không tham gia";
+    let childrenInfo = "Không tham gia";
+
+    if (attend === "Có") {
+      partner = document.querySelector('input[name="partner"]:checked').value;
+      const childCards = childrenList.querySelectorAll('.child-card');
+      let childrenArray = [];
+      childCards.forEach((card, index) => {
+        const name = card.querySelector('.child-name').value;
+        const age = card.querySelector('.child-age').value;
+        const gender = card.querySelector('input[type="radio"]:checked').value;
+        childrenArray.push(`Con ${index + 1}: ${name} (${age} tuổi - ${gender})`);
+      });
+      childrenInfo = childrenArray.length > 0 ? childrenArray.join(" | ") : "Không có";
+    }
+
+    const payload = {
+      fullName: fullName,
+      attend: attend,
+      partner: partner,
+      childrenInfo: childrenInfo
+    };
+
+    fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(() => {
+      alert("Gửi thông tin thành công! Cảm ơn bạn.");
+      document.getElementById('familyForm').reset();
+      childrenList.innerHTML = "";
+      extraFields.classList.remove('hidden');
+    })
+    .catch(err => {
+      alert("Có lỗi xảy ra, vui lòng thử lại!");
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerText = "Gửi đăng ký";
+    });
+  });
 </script>
 
 </body>
